@@ -1,0 +1,5 @@
+# torch ставится отдельной командой (см. README)
+numpy
+tokenizers>=0.19
+datasets>=2.19
+pytest>=8
