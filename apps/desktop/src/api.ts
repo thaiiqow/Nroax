@@ -1,9 +1,14 @@
-// Клиент для Nroax Core. В Tauri позже задаём VITE_API_BASE=http://127.0.0.1:8765
-const BASE: string = import.meta.env.VITE_API_BASE ?? "";
+// Два режима: с сервером Nroax Core (по умолчанию) и веб-режим без сервера (VITE_MODE=web).
+import * as local from "./localApi";
+import type { Chat, Health, Msg } from "./types";
 
-export type Health = { status: string; version: string; model: { name: string; is_stub: boolean; note?: string } };
-export type Chat = { id: number; title: string };
-export type Msg = { role: "user" | "assistant"; content: string };
+export type { Chat, Health, Msg } from "./types";
+
+export const WEB_MODE: boolean = import.meta.env.VITE_MODE === "web";
+
+// В Tauri позже задаём VITE_API_BASE=http://127.0.0.1:8765
+const BASE: string = import.meta.env.VITE_API_BASE ?? "";
+const JSON_HEADERS = { "Content-Type": "application/json" };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(BASE + path, init);
@@ -11,9 +16,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-const JSON_HEADERS = { "Content-Type": "application/json" };
-
-export const api = {
+const serverApi = {
   health: () => request<Health>("/api/v1/health"),
   chats: () => request<Chat[]>("/api/v1/chats"),
   createChat: () => request<Chat>("/api/v1/chats", { method: "POST", headers: JSON_HEADERS, body: "{}" }),
@@ -28,7 +31,7 @@ export const api = {
 };
 
 /** Отправляет сообщение и по кусочкам отдаёт ответ модели через onToken. */
-export async function streamMessage(chatId: number, content: string, onToken: (t: string) => void): Promise<void> {
+async function serverStream(chatId: number, content: string, onToken: (t: string) => void): Promise<void> {
   const res = await fetch(`${BASE}/api/v1/chats/${chatId}/messages`, {
     method: "POST",
     headers: JSON_HEADERS,
@@ -53,3 +56,8 @@ export async function streamMessage(chatId: number, content: string, onToken: (t
     }
   }
 }
+
+export const api = WEB_MODE ? local.api : serverApi;
+export const streamMessage = WEB_MODE ? local.streamMessage : serverStream;
+/** Есть только в веб-режиме: стирает данные пользователя в этом браузере. */
+export const wipeLocalData: (() => void) | undefined = WEB_MODE ? local.wipe : undefined;

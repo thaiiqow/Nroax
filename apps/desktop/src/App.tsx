@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { api, streamMessage } from "./api";
+import { api, streamMessage, wipeLocalData } from "./api";
 import type { Chat, Health, Msg } from "./api";
 import { LiquidGlass } from "./ui/glass/LiquidGlass";
 
@@ -28,6 +28,7 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>("dark");
   const [fx, setFx] = useState<Fx>(defaultFx);
   const endRef = useRef<HTMLDivElement>(null);
+  const [confirmWipe, setConfirmWipe] = useState(false);
 
   useEffect(() => {
     applyLook(theme, fx);
@@ -214,6 +215,26 @@ export default function App() {
             ))}
           </div>
         </div>
+        {wipeLocalData && (
+          <div className="row">
+            <span>Мои данные (только на этом устройстве)</span>
+            <div className="s2">
+              <button
+                onClick={() => {
+                  if (!confirmWipe) {
+                    setConfirmWipe(true);
+                    setTimeout(() => setConfirmWipe(false), 3000);
+                    return;
+                  }
+                  wipeLocalData();
+                  location.reload();
+                }}
+              >
+                {confirmWipe ? "Точно стереть?" : "Стереть"}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="dbot">
           <LiquidGlass as="button" className="newc" onClick={newChat}>Новый чат</LiquidGlass>
         </div>
