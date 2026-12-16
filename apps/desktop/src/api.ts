@@ -1,7 +1,7 @@
 // Клиент для Nroax Core. В Tauri позже задаём VITE_API_BASE=http://127.0.0.1:8765
 const BASE: string = import.meta.env.VITE_API_BASE ?? "";
 
-export type Health = { status: string; version: string; model: { name: string; is_stub: boolean } };
+export type Health = { status: string; version: string; model: { name: string; is_stub: boolean; note?: string } };
 export type Chat = { id: number; title: string };
 export type Msg = { role: "user" | "assistant"; content: string };
 

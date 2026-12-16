@@ -1,3 +1,4 @@
+import asyncio
 import json
 from contextlib import asynccontextmanager
 
@@ -15,6 +16,7 @@ ALLOWED_SETTINGS = {"theme", "glass_quality", "language"}
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()
+    await asyncio.to_thread(get_backend)  # загрузить модель заранее
     yield
 
 
@@ -51,7 +53,7 @@ def health():
     return {
         "status": "ok",
         "version": __version__,
-        "model": {"name": backend.name, "is_stub": backend.is_stub},
+        "model": {"name": backend.name, "is_stub": backend.is_stub, "note": backend.note},
     }
 
 

@@ -1,0 +1,4 @@
+# Для запуска Congrie внутри Core. torch ставится отдельно:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+numpy
+tokenizers>=0.19

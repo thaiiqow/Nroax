@@ -122,10 +122,10 @@ export default function App() {
         </LiquidGlass>
         <LiquidGlass
           className="pill"
-          title={health?.model.is_stub ? "Congrie ещё не подключена" : "Модель"}
+          title={health?.model.note ?? ""}
         >
           {health ? health.model.name : "Нет связи"}
-          {health?.model.is_stub && <small>заглушка</small>}
+          {health && <small>{health.model.is_stub ? "заглушка" : "эксперимент"}</small>}
         </LiquidGlass>
         <span className="sp" />
         <LiquidGlass as="button" className="rb" aria-label="Новый чат" onClick={newChat}>
@@ -164,7 +164,7 @@ export default function App() {
         <textarea
           rows={1}
           value={text}
-          placeholder="Спросите что угодно"
+          placeholder={health && !health.model.is_stub ? "Начните фразу, Congrie её продолжит" : "Спросите что угодно"}
           aria-label="Сообщение"
           disabled={offline}
           onChange={(e) => setText(e.target.value)}

@@ -8,6 +8,7 @@ class DevStubBackend(ModelBackend):
 
     name = "Dev Stub"
     is_stub = True
+    note = "Временная заглушка, не языковая модель"
 
     async def generate_stream(self, messages):
         last = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")

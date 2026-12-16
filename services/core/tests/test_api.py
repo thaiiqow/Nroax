@@ -3,14 +3,18 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from nroax_core.backends import get_backend
 from nroax_core.main import app
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("NROAX_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("NROAX_BACKEND", "stub")
+    get_backend.cache_clear()
     with TestClient(app) as c:
         yield c
+    get_backend.cache_clear()
 
 
 def test_health_marks_stub(client):
@@ -36,3 +40,12 @@ def test_unknown_chat_404(client):
 def test_settings_whitelist(client):
     assert client.put("/api/v1/settings", json={"values": {"theme": "dark"}}).json() == {"theme": "dark"}
     assert client.put("/api/v1/settings", json={"values": {"evil": "x"}}).status_code == 400
+
+
+def test_missing_congrie_falls_back_to_stub(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("NROAX_BACKEND", "auto")
+    monkeypatch.setenv("NROAX_CONGRIE_CKPT", str(tmp_path / "нет-такого.pt"))
+    get_backend.cache_clear()
+    model = client.get("/api/v1/health").json()["model"]
+    assert model["is_stub"] is True
+    assert "Congrie не загружена" in model["note"]

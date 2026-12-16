@@ -82,6 +82,22 @@ class Block(nn.Module):
         return x + self.mlp(self.n2(x))
 
 
+def sample_next(logits, temperature, top_k, top_p):
+    """Выбирает следующий токен из логитов формы (1, vocab)."""
+    if temperature <= 0:
+        return logits.argmax(-1, keepdim=True)
+    logits = logits / temperature
+    if top_k:
+        v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
+        logits[logits < v[:, [-1]]] = float("-inf")
+    if top_p < 1.0:
+        s_logits, s_idx = torch.sort(logits, descending=True)
+        probs = F.softmax(s_logits, dim=-1)
+        s_logits[probs.cumsum(-1) - probs > top_p] = float("-inf")
+        logits = torch.full_like(logits, float("-inf")).scatter(1, s_idx, s_logits)
+    return torch.multinomial(F.softmax(logits, dim=-1), 1)
+
+
 class Congrie(nn.Module):
     def __init__(self, cfg: ModelConfig):
         super().__init__()
@@ -126,27 +142,19 @@ class Congrie(nn.Module):
         return logits, loss
 
     @torch.no_grad()
-    def generate(self, idx, max_new_tokens, temperature=0.8, top_k=40, top_p=0.95, stop_ids=()):
-        """Простая генерация без кэша (медленно, но надёжно). Работает для одного запроса."""
+    def generate_stream(self, idx, max_new_tokens, temperature=0.8, top_k=40, top_p=0.95):
+        """Отдаёт id новых токенов по одному. Простая генерация без кэша; один запрос за раз."""
         self.eval()
         for _ in range(max_new_tokens):
             logits, _ = self(idx[:, -self.cfg.max_seq_len:])
-            logits = logits[:, -1, :].float()
-            if temperature <= 0:
-                nxt = logits.argmax(-1, keepdim=True)
-            else:
-                logits = logits / temperature
-                if top_k:
-                    v, _ = torch.topk(logits, min(top_k, logits.size(-1)))
-                    logits[logits < v[:, [-1]]] = float("-inf")
-                if top_p < 1.0:
-                    s_logits, s_idx = torch.sort(logits, descending=True)
-                    probs = F.softmax(s_logits, dim=-1)
-                    remove = probs.cumsum(-1) - probs > top_p
-                    s_logits[remove] = float("-inf")
-                    logits = torch.full_like(logits, float("-inf")).scatter(1, s_idx, s_logits)
-                nxt = torch.multinomial(F.softmax(logits, dim=-1), 1)
+            nxt = sample_next(logits[:, -1, :].float(), temperature, top_k, top_p)
             idx = torch.cat([idx, nxt], dim=1)
-            if int(nxt.item()) in stop_ids:
+            yield int(nxt.item())
+
+    @torch.no_grad()
+    def generate(self, idx, max_new_tokens, temperature=0.8, top_k=40, top_p=0.95, stop_ids=()):
+        for t in self.generate_stream(idx, max_new_tokens, temperature, top_k, top_p):
+            idx = torch.cat([idx, torch.tensor([[t]], device=idx.device)], dim=1)
+            if t in stop_ids:
                 break
         return idx
